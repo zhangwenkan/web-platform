@@ -63,11 +63,13 @@ export default async ({ mode, command }) => {
 
 		// 构建配置
 		build: {
+			target: 'es2015', // 构建目标，兼容 ES2015（IE11+）
+			cssTarget: 'chrome80', // CSS 兼容目标，防止 rgba() 被转换为 #RGBA 十六进制
 			outDir: 'dist', // 构建产物输出目录
 			// 是否生成 sourcemap，通过环境变量控制
 			sourcemap: env.VITE_BUILD_SOURCEMAP === 'true',
 			minify: 'esbuild', // 使用 esbuild 进行代码压缩（比 terser 更快）
-			reportCompressedSize: true, // 报告压缩后的文件大小
+			reportCompressedSize: false, // 禁用压缩大小报告，略微加速打包
 			chunkSizeWarningLimit: 4000, // chunk 大小警告阈值（单位：KB），设为 4MB 避免大项目警告
 			rollupOptions: {
 				output: {

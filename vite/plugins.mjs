@@ -7,7 +7,6 @@
  * 3. 提供插件配置的模块化管理
  *
  * 插件列表：
- * - appInfo: 启动时显示项目信息
  * - vue: Vue 3 单文件组件支持
  * - vueJsx: Vue JSX 语法支持
  * - ElementPlus: Element Plus 样式自动导入
@@ -20,6 +19,9 @@
  * - layouts: 布局系统
  * - compression: 构建产物压缩（Gzip/Brotli）
  * - banner: 文件头注释
+ * - restart: 开发时监听配置文件变化自动重启 Vite
+ * - setupExtend: setup 语法中直接定义组件 name
+ * - html: HTML 模板注入，动态设置标题
  *
  * @description Vite 插件配置集合
  */
@@ -35,27 +37,12 @@ import { vitePluginFakeServer } from 'vite-plugin-fake-server';
 import Layouts from 'vite-plugin-vue-meta-layouts';
 import { compression } from 'vite-plugin-compression2';
 import banner from 'vite-plugin-banner';
+import ViteRestart from 'vite-plugin-restart';
+import setupExtend from 'vite-plugin-vue-setup-extend';
+import { createHtmlPlugin } from 'vite-plugin-html';
 import path from 'node:path';
 import process from 'node:process';
 import fs from 'node:fs';
-
-/**
- * 启动信息展示插件
- *
- * 在开发服务器启动时，在控制台显示项目启动信息
- * 仅在开发环境（serve）下生效
- */
-function appInfo() {
-	return {
-		name: 'appInfo',
-		apply: 'serve', // 仅在开发服务器中应用
-		async buildStart() {
-			console.log('\n======= 项目启动  =======\n');
-			console.log('由 web-platform 驱动');
-			console.log('\n========================\n');
-		},
-	};
-}
 
 /**
  * API 自动导入配置
@@ -285,6 +272,90 @@ function versionUpdate(options) {
 }
 
 /**
+ * 开发服务器自动重启插件
+ *
+ * 功能：
+ * - 监听 vite 配置文件变化，自动重启 Vite 服务
+ * - 监听环境变量文件变化，自动重启
+ * - 无需手动重启开发服务器
+ *
+ * 监听文件：
+ * - vite/plugins/*.ts / *.mjs - 所有插件配置文件
+ * - vite.config.ts / vite.config.mjs - 主配置文件
+ * - .env.* - 环境变量文件
+ *
+ * 注意：仅在开发环境启用，生产构建不生效
+ */
+function createRestart() {
+	const pluginsFile = [];
+	// 扫描 vite/plugins 目录下的所有文件
+	const pluginsDir = 'vite/plugins';
+	if (fs.existsSync(pluginsDir)) {
+		fs.readdirSync(pluginsDir).forEach((dirname) => {
+			if (fs.statSync(`${pluginsDir}/${dirname}`).isFile()) {
+				pluginsFile.push(`${pluginsDir}/${dirname}`);
+			}
+		});
+	}
+	return ViteRestart({
+		// 监听这些文件的变化，触发重启
+		restart: [...pluginsFile, 'vite.config.ts', 'vite.config.mjs', '.env', '.env.development', '.env.production'],
+	});
+}
+
+/**
+ * Vue Setup 语法扩展插件
+ *
+ * 功能：
+ * - 允许在 <script setup> 标签上直接定义组件 name
+ * - 解决 setup 语法无法自定义组件 name 的问题
+ * - 配合 keep-alive 使用时非常有用
+ *
+ * 使用示例：
+ * // 传统方式需要写两个 script 标签：
+ * <script setup>
+ *   // 组件逻辑
+ * </script>
+ * <script>
+ *   export default { name: 'MyComponent' }
+ * </script>
+ *
+ * // 使用本插件后，可以直接在 setup 标签上定义 name：
+ * <script setup name="MyComponent">
+ *   // 组件逻辑
+ * </script>
+ */
+function createSetupExtend() {
+	return setupExtend();
+}
+
+/**
+ * HTML 模板注入插件
+ *
+ * 功能：
+ * - 动态注入 HTML 标题
+ * - 支持开发环境和生产环境的不同配置
+ * - 生产环境自动压缩 HTML
+ *
+ * 使用示例：
+ * // 在 index.html 中使用 EJS 模板语法：
+ * <title><%- title %></title>
+ */
+function createHtml(env, isBuild) {
+	const { VITE_APP_TITLE } = env;
+
+	return createHtmlPlugin({
+		inject: {
+			data: {
+				title: VITE_APP_TITLE || 'Web Platform',
+			},
+		},
+		// 生产环境压缩 HTML
+		minify: isBuild,
+	});
+}
+
+/**
  * 创建 Vite 插件列表
  *
  * @param viteEnv - 环境变量对象
@@ -293,9 +364,8 @@ function versionUpdate(options) {
  * @returns 插件数组
  */
 export default function createVitePlugins(viteEnv, isBuild = false, nowTime) {
-	return [
+	const vitePlugins = [
 		// ========== 基础插件 ==========
-		appInfo(), // 启动信息展示
 		vue(), // Vue 3 支持
 		vueJsx(), // JSX 支持
 		ElementPlus({}), // Element Plus 样式自动导入
@@ -310,13 +380,22 @@ export default function createVitePlugins(viteEnv, isBuild = false, nowTime) {
 		createAutoImport(), // API 自动导入
 		createComponents(), // 组件自动注册
 		createSvgIcon(isBuild), // SVG 图标注册
+		createSetupExtend(), // setup 语法 name 扩展
 
 		// ========== 开发辅助插件 ==========
 		createMock(viteEnv, isBuild), // Mock 服务
 		createLayouts(), // 布局系统
+		createHtml(viteEnv, isBuild), // HTML 模板注入
 
 		// ========== 构建优化插件 ==========
 		...createCompression(viteEnv, isBuild), // 代码压缩
 		createBanner(), // 文件头注释
 	];
+
+	// 仅在开发环境启用自动重启插件
+	if (!isBuild) {
+		vitePlugins.push(createRestart());
+	}
+
+	return vitePlugins;
 }
