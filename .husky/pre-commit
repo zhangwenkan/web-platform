@@ -1,0 +1,43 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Pre-commit 钩子：阻止提交但不删除任何文件
+echo "🔍 开始代码检查..."
+
+# 获取暂存的文件列表
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM)
+if [ -z "$STAGED_FILES" ]; then
+    echo "⚠️  没有暂存的文件，跳过检查"
+    exit 0
+fi
+
+echo "📁 检查文件:"
+echo "$STAGED_FILES"
+echo ""
+
+# 运行 lint-staged 并捕获结果
+if npm run lint:lint-staged; then
+    echo "✅ 代码检查通过！"
+    exit 0
+else
+    echo ""
+    echo "❌ 代码检查失败，提交被阻止"
+    echo ""
+    echo "🔧 修复建议:"
+    echo "  1. 运行以下命令修复问题:"
+    echo "     pnpm run lint:fix"
+    echo ""
+    echo "  2. 或者分别运行:"
+    echo "     pnpm run lint:eslint    # ESLint 修复"
+    echo "     pnpm run lint:prettier  # Prettier 格式化"
+    echo "     pnpm run lint:stylelint # Stylelint 修复"
+    echo ""
+    echo "  3. 修复后重新提交:"
+    echo "     git add ."
+    echo "     git commit -m \"你的提交信息\""
+    echo ""
+    echo "💡 提示: 所有文件都保持原样，不会被删除或回滚"
+
+    # 返回非零状态码，阻止提交
+    exit 1
+fi

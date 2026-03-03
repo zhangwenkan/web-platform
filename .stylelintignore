@@ -1,0 +1,14 @@
+﻿node_modules
+dist
+
+.vscode
+.idea
+
+.husky
+build
+public
+src/api
+src/hooks
+src/router
+src/store
+types
