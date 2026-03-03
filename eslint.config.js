@@ -32,7 +32,19 @@ export default [
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-var-requires': 'off',
       '@typescript-eslint/no-this-alias': 'off',
+      'no-undef': 'off',
+      'no-unused-vars': 'off',
       ...prettierConfig.rules,
+    },
+  },
+  {
+    files: ['**/*.ts'],
+    languageOptions: {
+      parser: typescriptParser,
+      parserOptions: {
+        ecmaVersion: 'latest',
+        sourceType: 'module',
+      },
     },
   },
   {
