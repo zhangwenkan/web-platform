@@ -18,10 +18,8 @@
  * - mock: Mock 数据服务
  * - layouts: 布局系统
  * - compression: 构建产物压缩（Gzip/Brotli）
- * - banner: 文件头注释
  * - restart: 开发时监听配置文件变化自动重启 Vite
  * - setupExtend: setup 语法中直接定义组件 name
- * - html: HTML 模板注入，动态设置标题
  *
  * @description Vite 插件配置集合
  */
@@ -36,10 +34,8 @@ import { createSvgIconsPlugin } from 'vite-plugin-svg-icons';
 import { vitePluginFakeServer } from 'vite-plugin-fake-server';
 import Layouts from 'vite-plugin-vue-meta-layouts';
 import { compression } from 'vite-plugin-compression2';
-import banner from 'vite-plugin-banner';
 import ViteRestart from 'vite-plugin-restart';
 import setupExtend from 'vite-plugin-vue-setup-extend';
-import { createHtmlPlugin } from 'vite-plugin-html';
 import path from 'node:path';
 import process from 'node:process';
 import fs from 'node:fs';
@@ -214,21 +210,6 @@ function createCompression(env, isBuild) {
 }
 
 /**
- * 文件头注释配置
- *
- * 功能：
- * - 在构建产物的文件头部添加版权信息注释
- * - 用于声明项目版权和作者信息
- */
-function createBanner() {
-	return banner(`
-/**
- * Powered by web-platform
- */
-`);
-}
-
-/**
  * 版本更新检测插件
  *
  * 功能：
@@ -330,32 +311,6 @@ function createSetupExtend() {
 }
 
 /**
- * HTML 模板注入插件
- *
- * 功能：
- * - 动态注入 HTML 标题
- * - 支持开发环境和生产环境的不同配置
- * - 生产环境自动压缩 HTML
- *
- * 使用示例：
- * // 在 index.html 中使用 EJS 模板语法：
- * <title><%- title %></title>
- */
-function createHtml(env, isBuild) {
-	const { VITE_APP_TITLE } = env;
-
-	return createHtmlPlugin({
-		inject: {
-			data: {
-				title: VITE_APP_TITLE || 'Web Platform',
-			},
-		},
-		// 生产环境压缩 HTML
-		minify: isBuild,
-	});
-}
-
-/**
  * 创建 Vite 插件列表
  *
  * @param viteEnv - 环境变量对象
@@ -385,11 +340,9 @@ export default function createVitePlugins(viteEnv, isBuild = false, nowTime) {
 		// ========== 开发辅助插件 ==========
 		createMock(viteEnv, isBuild), // Mock 服务
 		createLayouts(), // 布局系统
-		createHtml(viteEnv, isBuild), // HTML 模板注入
 
 		// ========== 构建优化插件 ==========
 		...createCompression(viteEnv, isBuild), // 代码压缩
-		createBanner(), // 文件头注释
 	];
 
 	// 仅在开发环境启用自动重启插件
