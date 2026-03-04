@@ -6,7 +6,7 @@
 <template>
 	<el-dropdown @command="handleLanguageChange">
 		<el-button type="primary" link>
-			<el-icon><IEpTranslation /></el-icon>
+			<el-icon><Setting /></el-icon>
 			<span class="ml-4px">{{ currentLangLabel }}</span>
 		</el-button>
 		<template #dropdown>
@@ -21,6 +21,7 @@
 <script setup lang="ts" name="LanguageSwitch">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Setting } from '@element-plus/icons-vue';
 import { setLocal } from '@/utils/storage';
 
 const i18n = useI18n();
