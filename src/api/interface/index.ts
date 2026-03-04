@@ -8,7 +8,7 @@
  * @description 请求响应参数（不包含 data）
  */
 export interface Result {
-	code: string;
+	code: number;
 	message: string;
 }
 
