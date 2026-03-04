@@ -52,8 +52,8 @@ router.beforeEach(async (to: RouteLocationNormalized, _from, next) => {
 
 	const userStore = useUserStore();
 
-	// 如果没有 access_token，尝试通过 refresh_token 获取
-	if (!userStore.accessToken && to.meta.requiresAuth && !isRedirecting) {
+	// 如果没有 access_token，但曾经登录过（可能有有效的 refresh_token），尝试刷新
+	if (!userStore.accessToken && userStore.hasRefreshToken && to.meta.requiresAuth && !isRedirecting) {
 		try {
 			const res = await userStore.refreshTokenAction();
 			if (res.code === 200) {

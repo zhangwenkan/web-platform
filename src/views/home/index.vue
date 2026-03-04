@@ -6,24 +6,25 @@
 <template>
 	<div class="home-container">
 		<div class="home-header">
-			<h1>Web Platform</h1>
+			<h1>{{ $t('login.title') }}</h1>
 			<div class="user-info">
 				<el-avatar :size="40" :src="userStore.userInfo?.avatar" />
 				<span class="username">{{ userStore.userInfo?.name }}</span>
-				<el-button type="danger" size="small" @click="handleLogout">退出登录</el-button>
+				<LanguageSwitch />
+				<el-button type="danger" size="small" @click="handleLogout">{{ $t('login.logout') }}</el-button>
 			</div>
 		</div>
 
 		<div class="home-content">
 			<el-card class="welcome-card">
 				<template #header>
-					<span>欢迎回来</span>
+					<span>{{ $t('home.welcome') }}</span>
 				</template>
 				<div class="user-detail">
-					<p><strong>用户名：</strong>{{ userStore.userInfo?.username }}</p>
-					<p><strong>姓名：</strong>{{ userStore.userInfo?.name }}</p>
+					<p><strong>{{ $t('home.username') }}：</strong>{{ userStore.userInfo?.username }}</p>
+					<p><strong>{{ $t('home.name') }}：</strong>{{ userStore.userInfo?.name }}</p>
 					<p>
-						<strong>角色：</strong>
+						<strong>{{ $t('home.role') }}：</strong>
 						<el-tag v-for="role in userStore.userInfo?.roles" :key="role" type="success" style="margin-right: 8px">
 							{{ role }}
 						</el-tag>
@@ -33,26 +34,26 @@
 
 			<el-card class="token-card">
 				<template #header>
-					<span>Token 信息</span>
+					<span>{{ $t('home.tokenInfo') }}</span>
 				</template>
 				<div class="token-info">
-					<p><strong>Access Token：</strong>{{ maskToken(userStore.accessToken) }}</p>
-					<p><strong>Refresh Token：</strong>存储在 HttpOnly Cookie 中（前端不可访问）</p>
-					<el-button type="primary" size="small" @click="handleRefreshToken">刷新 Token</el-button>
+					<p><strong>{{ $t('home.accessToken') }}：</strong>{{ maskToken(userStore.accessToken) }}</p>
+					<p><strong>{{ $t('home.refreshTokenLabel') }}：</strong>{{ $t('home.refreshTokenDesc') }}</p>
+					<el-button type="primary" size="small" @click="handleRefreshToken">{{ $t('home.refreshToken') }}</el-button>
 				</div>
 			</el-card>
 		</div>
 
 		<!-- 会话超时提醒弹窗 -->
-		<el-dialog v-model="showTimeoutDialog" title="会话即将超时" width="400px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+		<el-dialog v-model="showTimeoutDialog" :title="$t('session.timeoutTitle')" width="400px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
 			<div class="timeout-content">
 				<el-icon class="warning-icon"><Warning /></el-icon>
-				<p>您的会话将在 <strong>{{ remainingSeconds }}</strong> 秒后超时</p>
-				<p>是否继续使用？</p>
+				<p>{{ $t('session.timeoutWarning', { seconds: remainingSeconds }) }}</p>
+				<p>{{ $t('session.timeoutQuestion') }}</p>
 			</div>
 			<template #footer>
-				<el-button @click="handleTimeoutLogout">退出登录</el-button>
-				<el-button type="primary" @click="handleContinue">继续使用</el-button>
+				<el-button @click="handleTimeoutLogout">{{ $t('session.logoutBtn') }}</el-button>
+				<el-button type="primary" @click="handleContinue">{{ $t('session.continueBtn') }}</el-button>
 			</template>
 		</el-dialog>
 	</div>
@@ -63,29 +64,32 @@ import { ref, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Warning } from '@element-plus/icons-vue';
+import { useI18n } from 'vue-i18n';
 import { useUserStore } from '@/store/modules/user';
 import { useSessionTimeout } from '@/composables/useSessionTimeout';
+import LanguageSwitch from '@/components/LanguageSwitch/index.vue';
 
 const router = useRouter();
 const userStore = useUserStore();
+const i18n = useI18n();
 
 const showTimeoutDialog = ref(false);
 const remainingSeconds = ref(0);
 
 const maskToken = (token: string) => {
-	if (!token) return '未登录';
+	if (!token) return i18n.t('home.notLoggedIn');
 	return token.substring(0, 10) + '...' + token.substring(token.length - 10);
 };
 
 const handleLogout = async () => {
-	await ElMessageBox.confirm('确定要退出登录吗？', '提示', {
-		confirmButtonText: '确定',
-		cancelButtonText: '取消',
+	await ElMessageBox.confirm(i18n.t('login.logoutConfirm'), i18n.t('common.warning'), {
+		confirmButtonText: i18n.t('common.confirm'),
+		cancelButtonText: i18n.t('common.cancel'),
 		type: 'warning',
 	});
 
 	await userStore.logout();
-	ElMessage.success('已退出登录');
+	ElMessage.success(i18n.t('login.logoutSuccess'));
 	router.push('/login');
 };
 
@@ -93,9 +97,8 @@ const handleRefreshToken = async () => {
 	try {
 		const res = await userStore.refreshTokenAction();
 		if (res.code === 200) {
-			ElMessage.success('Token 刷新成功');
+			ElMessage.success(i18n.t('home.refreshSuccess'));
 		}
-		// 错误已在响应拦截器中统一处理，这里不再重复提示
 	} catch (error) {
 		// 错误已在响应拦截器中统一处理
 	}
@@ -103,12 +106,12 @@ const handleRefreshToken = async () => {
 
 // 会话超时处理
 const { continueSession } = useSessionTimeout({
-	timeout: 30 * 60 * 1000, // 30分钟
-	warningTime: 5 * 60 * 1000, // 提前5分钟提醒
+	timeout: 30 * 60 * 1000,
+	warningTime: 5 * 60 * 1000,
 	onTimeout: () => {
 		showTimeoutDialog.value = false;
 		userStore.clearAuth();
-		ElMessage.warning('会话已超时，请重新登录');
+		ElMessage.warning(i18n.t('session.timeoutMessage'));
 		router.push('/login');
 	},
 	onWarning: (seconds) => {
@@ -119,20 +122,17 @@ const { continueSession } = useSessionTimeout({
 	},
 });
 
-// 继续使用
 const handleContinue = () => {
 	showTimeoutDialog.value = false;
 	continueSession();
 };
 
-// 超时退出
 const handleTimeoutLogout = async () => {
 	showTimeoutDialog.value = false;
 	await userStore.logout();
 	router.push('/login');
 };
 
-// 组件卸载时清理
 onUnmounted(() => {
 	showTimeoutDialog.value = false;
 });
@@ -151,7 +151,7 @@ onUnmounted(() => {
 	padding: 0 24px;
 	height: 60px;
 	background: #fff;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
 
 	h1 {
 		margin: 0;

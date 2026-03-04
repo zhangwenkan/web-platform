@@ -23,6 +23,14 @@ import type { ResultData } from './interface';
 
 const TOKEN_NAME = 'Authorization';
 
+interface CustomAxiosRequestConfig extends AxiosRequestConfig {
+	silent?: boolean;
+}
+
+interface CustomInternalAxiosRequestConfig extends InternalAxiosRequestConfig {
+	silent?: boolean;
+}
+
 const config: AxiosRequestConfig = {
 	timeout: ResultEnum.TIMEOUT as number,
 	withCredentials: true,
@@ -39,7 +47,7 @@ class RequestHttp {
 		 * 请求拦截器
 		 */
 		this.service.interceptors.request.use(
-			(config: InternalAxiosRequestConfig) => {
+			(config: CustomInternalAxiosRequestConfig) => {
 				config.headers!.noLoading || showFullScreenLoading();
 
 				const userStore = useUserStore();
@@ -59,6 +67,7 @@ class RequestHttp {
 		this.service.interceptors.response.use(
 			(response: AxiosResponse) => {
 				const { data } = response;
+				const config = response.config as CustomInternalAxiosRequestConfig;
 
 				tryHideFullScreenLoading();
 
@@ -67,8 +76,8 @@ class RequestHttp {
 					return this.handleTokenExpired(response);
 				}
 
-				// 全局错误信息拦截
-				if (data.code && data.code !== ResultEnum.SUCCESS) {
+				// 全局错误信息拦截（静默请求不弹出错误）
+				if (data.code && data.code !== ResultEnum.SUCCESS && !config.silent) {
 					ElMessage.error(data.message);
 					return Promise.reject(data);
 				}
@@ -77,8 +86,14 @@ class RequestHttp {
 			},
 			async (error: AxiosError) => {
 				const { response } = error;
+				const config = error.config as CustomInternalAxiosRequestConfig;
 
 				tryHideFullScreenLoading();
+
+				// 静默请求不弹出错误
+				if (config?.silent) {
+					return Promise.reject(error);
+				}
 
 				if (error.message.includes('timeout')) {
 					ElMessage.error('请求超时！请您稍后重试');
@@ -102,7 +117,7 @@ class RequestHttp {
 	 * 自动刷新 Token 并重试请求
 	 */
 	private async handleTokenExpired(response: AxiosResponse) {
-		const config = response.config as InternalAxiosRequestConfig & { _retry?: boolean };
+		const config = response.config as CustomInternalAxiosRequestConfig & { _retry?: boolean };
 
 		// 避免重复刷新
 		if (config._retry) {
@@ -140,11 +155,10 @@ class RequestHttp {
 	private async refreshToken(): Promise<string> {
 		const userStore = useUserStore();
 
-		const res = (await this.service.post<{ accessToken: string; expiresIn: number }>(
-			'/api/auth/refresh',
-			{},
-			{ headers: { noLoading: true } }
-		)) as any;
+		const res = (await this.service.post<{ accessToken: string; expiresIn: number }>('/api/auth/refresh', {}, {
+			silent: true,
+			headers: { noLoading: true },
+		} as CustomAxiosRequestConfig)) as any;
 
 		if (res.code === 200) {
 			userStore.setAccessToken(res.data.accessToken);
@@ -171,28 +185,28 @@ class RequestHttp {
 	/**
 	 * GET 请求
 	 */
-	get<T>(url: string, params?: object, _object = {}): Promise<ResultData<T>> {
+	get<T>(url: string, params?: object, _object: CustomAxiosRequestConfig = {}): Promise<ResultData<T>> {
 		return this.service.get(url, { params, ..._object });
 	}
 
 	/**
 	 * POST 请求
 	 */
-	post<T>(url: string, params?: object, _object = {}): Promise<ResultData<T>> {
+	post<T>(url: string, params?: object, _object: CustomAxiosRequestConfig = {}): Promise<ResultData<T>> {
 		return this.service.post(url, params, _object);
 	}
 
 	/**
 	 * PUT 请求
 	 */
-	put<T>(url: string, params?: object, _object = {}): Promise<ResultData<T>> {
+	put<T>(url: string, params?: object, _object: CustomAxiosRequestConfig = {}): Promise<ResultData<T>> {
 		return this.service.put(url, params, _object);
 	}
 
 	/**
 	 * DELETE 请求
 	 */
-	delete<T>(url: string, params?: any, _object = {}): Promise<ResultData<T>> {
+	delete<T>(url: string, params?: any, _object: CustomAxiosRequestConfig = {}): Promise<ResultData<T>> {
 		return this.service.delete(url, { params, data: params, ..._object });
 	}
 }

@@ -25,20 +25,20 @@
  */
 import vue from '@vitejs/plugin-vue';
 import vueJsx from '@vitejs/plugin-vue-jsx';
-import Icons from 'unplugin-icons/vite';
-import ElementPlus from 'unplugin-element-plus/vite';
-import autoImport from 'unplugin-auto-import/vite';
-import components from 'unplugin-vue-components/vite';
-import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
-import { createSvgIconsPlugin } from 'vite-plugin-svg-icons';
-import { vitePluginFakeServer } from 'vite-plugin-fake-server';
-import Layouts from 'vite-plugin-vue-meta-layouts';
-import { compression } from 'vite-plugin-compression2';
-import ViteRestart from 'vite-plugin-restart';
-import setupExtend from 'vite-plugin-vue-setup-extend';
+import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import fs from 'node:fs';
+import autoImport from 'unplugin-auto-import/vite';
+import ElementPlus from 'unplugin-element-plus/vite';
+import Icons from 'unplugin-icons/vite';
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
+import components from 'unplugin-vue-components/vite';
+import { compression } from 'vite-plugin-compression2';
+import { vitePluginFakeServer } from 'vite-plugin-fake-server';
+import ViteRestart from 'vite-plugin-restart';
+import { createSvgIconsPlugin } from 'vite-plugin-svg-icons';
+import Layouts from 'vite-plugin-vue-meta-layouts';
+import setupExtend from 'vite-plugin-vue-setup-extend';
 
 /**
  * API 自动导入配置
@@ -56,7 +56,7 @@ import fs from 'node:fs';
 function createAutoImport() {
 	return autoImport({
 		// 预设自动导入的库
-		imports: ['vue', 'vue-router', 'pinia'],
+		imports: ['vue', 'vue-router', 'pinia', 'vue-i18n'],
 		// Element Plus 组件自动导入解析器
 		resolvers: [ElementPlusResolver()],
 		// 类型声明文件输出路径

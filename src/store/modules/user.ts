@@ -6,9 +6,11 @@
  * Token 存储策略：
  * - access_token: 仅存储在内存中（Pinia state），不持久化，提高安全性
  * - refresh_token: 由后端通过 HttpOnly Cookie 返回，前端无需存储
+ * - has_refresh_token: 存储在 localStorage 中，标记用户是否曾经登录过
  */
 import { defineStore } from 'pinia';
 import http from '@/api';
+import { getLocal, removeLocal, setLocal } from '@/utils/storage';
 
 interface UserInfo {
 	id: number;
@@ -33,6 +35,8 @@ interface UserState {
 	userInfo: UserInfo | null;
 }
 
+const HAS_REFRESH_TOKEN_KEY = 'has_refresh_token';
+
 export const useUserStore = defineStore('user', {
 	state: (): UserState => ({
 		accessToken: '',
@@ -43,6 +47,10 @@ export const useUserStore = defineStore('user', {
 		isLoggedIn: (state) => !!state.accessToken,
 		username: (state) => state.userInfo?.username || '',
 		roles: (state) => state.userInfo?.roles || [],
+		/**
+		 * 是否曾经登录过（可能有有效的 refresh_token）
+		 */
+		hasRefreshToken: () => getLocal<boolean>(HAS_REFRESH_TOKEN_KEY) === true,
 	},
 
 	actions: {
@@ -51,6 +59,8 @@ export const useUserStore = defineStore('user', {
 		 */
 		setAccessToken(token: string) {
 			this.accessToken = token;
+			// 标记用户已登录过
+			setLocal(HAS_REFRESH_TOKEN_KEY, true);
 		},
 
 		/**
@@ -64,6 +74,8 @@ export const useUserStore = defineStore('user', {
 
 			if (res.code === 200) {
 				this.accessToken = res.data.accessToken;
+				// 标记用户已登录过
+				setLocal(HAS_REFRESH_TOKEN_KEY, true);
 			}
 
 			return res;
@@ -83,11 +95,15 @@ export const useUserStore = defineStore('user', {
 		},
 
 		/**
-		 * 刷新 Token
+		 * 刷新 Token（静默模式，不弹出错误提示）
 		 * refresh_token 通过 Cookie 自动发送，无需手动传递
 		 */
 		async refreshTokenAction() {
-			const res = await http.post<{ accessToken: string; expiresIn: number }>('/api/auth/refresh', {}, { headers: { noLoading: true } });
+			const res = await http.post<{ accessToken: string; expiresIn: number }>(
+				'/api/auth/refresh',
+				{},
+				{ silent: true, headers: { noLoading: true } }
+			);
 
 			if (res.code === 200) {
 				this.accessToken = res.data.accessToken;
@@ -101,13 +117,15 @@ export const useUserStore = defineStore('user', {
 		 */
 		async logout() {
 			try {
-				await http.post('/api/auth/logout');
+				await http.post('/api/auth/logout', {}, { silent: true });
 			} catch (e) {
 				// ignore
 			}
 
 			this.accessToken = '';
 			this.userInfo = null;
+			// 清除登录标记
+			removeLocal(HAS_REFRESH_TOKEN_KEY);
 		},
 
 		/**
@@ -116,6 +134,8 @@ export const useUserStore = defineStore('user', {
 		clearAuth() {
 			this.accessToken = '';
 			this.userInfo = null;
+			// 清除登录标记
+			removeLocal(HAS_REFRESH_TOKEN_KEY);
 		},
 	},
 });
