@@ -53,7 +53,7 @@ export default async ({ mode, command }) => {
 
 		// 开发服务器配置
 		server: {
-			port: 3000, // 开发服务器端口号
+			port: 3001, // 开发服务器端口号
 			host: '0.0.0.0', // 允许外部访问（局域网内可访问）
 			// 仅在开发模式下启用代理，避免生产环境代理冲突
 			proxy: VITE_APP_MODE == 'dev' ? createProxy(VITE_PROXY, VITE_OPEN_PROXY) : {},

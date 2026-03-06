@@ -4,8 +4,9 @@
  * @description 模拟登录、刷新 Token、获取用户信息接口
  *
  * Token 策略：
- * - access_token: 通过响应体返回，前端存储在内存中
- * - refresh_token: 通过 HttpOnly Cookie 返回，前端无需处理
+ * - access_token: 通过响应体返回，前端存储在内存中，2小时过期
+ * - refresh_token: 通过 HttpOnly Cookie 返回，7天过期
+ * - refresh 接口只更新 access_token，不更新 refresh_token（减少 token 变化频率）
  */
 import type { IncomingMessage, ServerResponse } from 'http';
 import { defineFakeRoute } from 'vite-plugin-fake-server/client';
@@ -102,7 +103,7 @@ export default defineFakeRoute([
 	{
 		url: '/api/auth/refresh',
 		method: 'post',
-		response: (_request: any, req: IncomingMessage, res: ServerResponse) => {
+		response: (_request: any, req: IncomingMessage, _res: ServerResponse) => {
 			const cookieHeader = req.headers.cookie || '';
 			const cookies = parseCookies(cookieHeader);
 			const refreshToken = cookies.refresh_token;
@@ -134,20 +135,14 @@ export default defineFakeRoute([
 				};
 			}
 
-			// 生成新的 Access Token
+			// 只生成新的 Access Token，不更新 Refresh Token
+			// 这样可以减少 Token 变化频率，降低后端压力
 			const newAccessToken = generateToken();
 			const now = Date.now();
 			accessTokenStore.set(newAccessToken, { userId: stored.userId, expires: now + 2 * 60 * 60 * 1000 });
 
-			// 可选：刷新时也更新 refresh_token（滑动过期）
-			const newRefreshToken = generateToken();
-			refreshTokenStore.delete(refreshToken);
-			refreshTokenStore.set(newRefreshToken, { userId: stored.userId, expires: now + 7 * 24 * 60 * 60 * 1000 });
-
-			res.setHeader(
-				'Set-Cookie',
-				`refresh_token=${newRefreshToken}; Max-Age=${7 * 24 * 60 * 60}; Path=/; HttpOnly; SameSite=Strict`
-			);
+			// 不设置新的 Cookie，保持原有的 refresh_token 不变
+			// refresh_token 只在登录时生成，在过期前一直有效
 
 			return {
 				code: 200,
@@ -223,9 +218,16 @@ export default defineFakeRoute([
 	{
 		url: '/api/auth/logout',
 		method: 'post',
-		response: (_request: any, _req: IncomingMessage, res: ServerResponse) => {
+		response: (_request: any, req: IncomingMessage, res: ServerResponse) => {
 			// 清除 refresh_token Cookie
 			res.setHeader('Set-Cookie', 'refresh_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict');
+
+			// 从存储中删除 refresh_token
+			const cookieHeader = req.headers.cookie || '';
+			const cookies = parseCookies(cookieHeader);
+			if (cookies.refresh_token) {
+				refreshTokenStore.delete(cookies.refresh_token);
+			}
 
 			return {
 				code: 200,
